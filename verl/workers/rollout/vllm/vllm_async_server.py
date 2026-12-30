@@ -1723,8 +1723,15 @@ class vLLMHttpServer(BaseRolloutHttpServer):
                 raise NotImplementedError("sharded_p2p with vLLM does not support EPLB")
 
         lora_enabled = getattr(self, "lora_as_adapter", False) or bool(engine_kwargs.get("enable_lora"))
+        rollout_quantization = getattr(self.config, "quantization", None)
+        hf_config = getattr(getattr(self, "model_config", None), "hf_config", None)
+        quantization_enabled = (
+            bool(engine_kwargs.get("quantization"))
+            or getattr(rollout_quantization, "enabled", False)
+            or getattr(hf_config, "quantization_config", None) is not None
+        )
         if wt_backend != "sharded_rdt" and not lora_enabled:
-            if is_torch_npu_available(check_device=False) or not engine_kwargs.get("quantization"):
+            if is_torch_npu_available(check_device=False) or not quantization_enabled:
                 # GPU/ROCm (vLLM >= 0.35): refits update weights in place (direct reload);
                 # sharded_rdt, LoRA, and online quant use layerwise.
                 # Ascend NPU (vLLM >= 0.34): refits always use direct reload.
